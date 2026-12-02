@@ -33,16 +33,26 @@ class JoinEndpoint {
 	/**
 	 * Initialize a series of requests to second endpoint with params from first request.
 	 *
-	 * @return mixed
+	 * Bails with false if a paginated request on either endpoint fails.
+	 *
+	 * @return array|false
 	 */
 	public function request() {
 		$items          = [];
-		$endpoint1Items = apply_filters( 'viewpoint_joint_endpoint1_results', $this->endpoint1->request(), $this->map );
+		$endpoint1Items = $this->endpoint1->request();
+		if ( false === $endpoint1Items && $this->endpoint1->pagination->isPaginated ) {
+			return false;
+		}
+		$endpoint1Items = apply_filters( 'viewpoint_joint_endpoint1_results', $endpoint1Items, $this->map );
 		if ( is_array( $endpoint1Items ) ) {
 			foreach ( $endpoint1Items as $endpoint1Item ) {
 				if ( property_exists( $endpoint1Item, $this->joinKey ) ) {
 					$this->endpoint2->updateParams( $this->joinKey, $endpoint1Item->{$this->joinKey} );
-					$endpoint2Items = apply_filters( 'viewpoint_joint_endpoint2_results', $this->endpoint2->request(), $this->map );
+					$endpoint2Items = $this->endpoint2->request();
+					if ( false === $endpoint2Items && $this->endpoint2->pagination->isPaginated ) {
+						return false;
+					}
+					$endpoint2Items = apply_filters( 'viewpoint_joint_endpoint2_results', $endpoint2Items, $this->map );
 					if ( $endpoint2Items ) {
 						array_push( $items, ...$endpoint2Items );
 					}

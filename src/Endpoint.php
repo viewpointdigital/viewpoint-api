@@ -81,12 +81,28 @@ class Endpoint {
 	/**
 	 * Loop on pages until no more!
 	 *
-	 * @return array
+	 * Bails with false if any page's remote call fails, so callers never act on a partial result.
+	 *
+	 * @return array|false
 	 */
 	public function paginatedRequest() {
 		$responses = [];
+
+		// Pagination state and the page param are advanced while looping, so start every
+		// request from the configured first page and restore the originals when done.
+		// Otherwise a second request in the same PHP process sees no pages and returns nothing.
+		$initialParams      = $this->params;
+		$initialCurrentPage = $this->pagination->currentPage;
+		$initialTotalPages  = $this->pagination->totalPages;
+
+		$pagesFetched = 0;
+
 		while ( true === $this->pagination->hasMorePages() ) {
-			$request                       = $this->makeRequest();
+			$request = $this->makeRequest();
+			if ( $request->failed ) {
+				$responses = false;
+				break;
+			}
 			$data                          = $this->formatter->format( $request->response, true );
 			$this->pagination->totalPages  = intval( Formatter::getNestedKeys( [ 'pagination', 'totalPages' ], $data ) );
 			$this->pagination->currentPage = intval( Formatter::getNestedKeys( [ 'pagination', 'currentPage' ], $data ) );
@@ -94,14 +110,26 @@ class Endpoint {
 			if ( is_array( $formattedResponse ) ) {
 				$responses = array_merge( $responses, $this->formatter->format( $request->response ) );
 			}
+			// Stop once every page has been fetched, so an API that doesn't advance its
+			// reported currentPage can't loop forever.
+			++$pagesFetched;
+			if ( $pagesFetched >= $this->pagination->totalPages ) {
+				break;
+			}
 			if ( is_array( $this->pagination->pageParam ) && ! empty( $this->pagination->pageParam ) ) {
 				$currentParam = &$this->params;
 				foreach ( $this->pagination->pageParam as $param ) {
 					$currentParam = &$currentParam[ $param ];
 				}
 				++$currentParam;
+				unset( $currentParam );
 			}
 		}
+
+		$this->params                  = $initialParams;
+		$this->pagination->currentPage = $initialCurrentPage;
+		$this->pagination->totalPages  = $initialTotalPages;
+
 		return $responses;
 	}
 

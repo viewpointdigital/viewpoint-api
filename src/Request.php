@@ -21,6 +21,14 @@ class Request {
 	public mixed $response;
 
 	/**
+	 * Whether the remote call failed (no reply, a WP_Error, a non-200 status or an empty body).
+	 * Stays true even when stale cached data was used as a fallback.
+	 *
+	 * @var bool
+	 */
+	public bool $failed = false;
+
+	/**
 	 * Set up request
 	 *
 	 * @param string  $name  Namespace for request.
@@ -66,8 +74,11 @@ class Request {
 				if ( $this->cache && ! $this->debug ) {
 					$transient->set( $data );
 				}
-			} elseif ( isset( $transient ) && $transient ) {
-				$data = $transient->get();
+			} else {
+				$this->failed = true;
+				if ( isset( $transient ) && $transient ) {
+					$data = $transient->get();
+				}
 			}
 		}
 		$data = apply_filters( 'viewpoint_api_get_data/' . $this->name, $data, $this );
