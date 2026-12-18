@@ -36,7 +36,7 @@ class Request {
 	 * @param mixed   $body  Request parameters.
 	 * @param string  $type  Request type: post|get.
 	 * @param array   $headers  Request headers.
-	 * @param boolean $cache Cache the request results in transient.
+	 * @param boolean $cache Cache the request results in transient, as a fallback for failed calls.
 	 * @param boolean $debug Debug the request.
 	 */
 	public function __construct(
@@ -45,40 +45,35 @@ class Request {
 		public mixed $body = [],
 		public string $type = 'post',
 		public array $headers = [],
-		public bool $cache = true,
+		public bool $cache = false,
 		public bool $debug = false
 	) {
 		$this->response = $this->get();
 	}
 
 	/**
-	 * Call the API or get data from stored transient
+	 * Call the API, or get data from stored transient if the call fails
 	 *
 	 * @return mixed
 	 */
 	private function get() {
-		$data = false;
-		// Try transient.
+		$data      = false;
+		$transient = null;
 		if ( $this->cache && ! $this->debug ) {
 			$transient = new Transient( $this->name . '_' . wp_hash( maybe_serialize( $this->body ) ) );
-			if ( $transient && $transient->is_fresh() ) {
-				$data = $transient->get();
-			}
 		}
 
-		// Try remote API.
-		if ( ! $data ) {
-			$response = $this->call();
-			if ( $response && $response['body'] ) {
-				$data = $response['body'];
-				if ( $this->cache && ! $this->debug ) {
-					$transient->set( $data );
-				}
-			} else {
-				$this->failed = true;
-				if ( isset( $transient ) && $transient ) {
-					$data = $transient->get();
-				}
+		// Try remote API. Fall back to the transient if the call fails.
+		$response = $this->call();
+		if ( $response && $response['body'] ) {
+			$data = $response['body'];
+			if ( $transient ) {
+				$transient->set( $data );
+			}
+		} else {
+			$this->failed = true;
+			if ( $transient ) {
+				$data = $transient->get();
 			}
 		}
 		$data = apply_filters( 'viewpoint_api_get_data/' . $this->name, $data, $this );

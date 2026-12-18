@@ -32,14 +32,14 @@ class Api {
 	 * @param string      $base      Base url.
 	 * @param array       $headers   Request headers.
 	 * @param boolean     $debug     Debug request.
-	 * @param int|boolean $cache     Cache timeout in minutes. Set false to disable cache.
+	 * @param boolean     $cache     Keep the last good response as a fallback for failed calls.
 	 */
 	public function __construct(
 		public string $name,
 		public string $base,
 		public array $headers = [],
 		public bool $debug = false,
-		public int|bool $cache = 60,
+		public bool $cache = false,
 	) {
 	}
 

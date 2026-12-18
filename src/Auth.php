@@ -84,12 +84,13 @@ class Auth {
 		}
 		$authTokenTransient = new Transient(
 			name: $this->authEndpoint->api->name . '_auth',
-			setFresh: false,
 		);
 		if ( $authTokenTransient->get() ) {
 			$this->accessToken = $authTokenTransient->get();
 		} else {
-			$authRequest = $this->authEndpoint->request();
+			// A failed call returns stale cached data, whose token may have expired, so ignore it.
+			$request     = $this->authEndpoint->singleRequest();
+			$authRequest = $request->failed ? false : $this->authEndpoint->formatter->format( $request->response );
 			if ( $authRequest && isset( $authRequest->access_token ) ) {
 				$this->accessToken       = $authRequest->access_token;
 				$this->accessTokenExpiry = $authRequest->expires_in;
