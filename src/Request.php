@@ -123,7 +123,7 @@ class Request {
 		}
 
 		if ( $this->debug ) {
-			Logger::log( $this->name . ': ' . $result['body'] );
+			Logger::log( $this->name . ': ' . ( is_wp_error( $result ) ? $result->get_error_message() : $result['body'] ) );
 		}
 		if ( is_wp_error( $result ) || 200 !== $result['response']['code'] ) {
 			return false;
