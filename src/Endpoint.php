@@ -62,19 +62,20 @@ class Endpoint {
 	/**
 	 * Initialize a Request.
 	 *
-	 * @return mixed
+	 * Returns false when no data came back: a failed remote call with no cached data to fall back on.
+	 *
+	 * @return mixed|false
 	 */
 	public function request() {
-		if ( $this->api->authentication ) {
-			$this->api->authentication->authenticate();
-		}
-
 		// Paginated request.
 		if ( true === $this->pagination->isPaginated ) {
 			return $this->paginatedRequest();
 		}
-		// Single request.
-		$request = $this->makeRequest();
+		// Single request. Only format data that was actually returned.
+		$request = $this->singleRequest();
+		if ( ! $request->response ) {
+			return false;
+		}
 		return $this->formatter->format( $request->response );
 	}
 
@@ -98,7 +99,7 @@ class Endpoint {
 		$pagesFetched = 0;
 
 		while ( true === $this->pagination->hasMorePages() ) {
-			$request = $this->makeRequest();
+			$request = $this->singleRequest();
 			if ( $request->failed ) {
 				$responses = false;
 				break;
@@ -134,11 +135,15 @@ class Endpoint {
 	}
 
 	/**
-	 * Initialize a Request.
+	 * Make a single authenticated request.
 	 *
-	 * @return mixed
+	 * @return Request
 	 */
-	public function makeRequest() {
+	public function singleRequest() {
+		if ( $this->api->authentication ) {
+			$this->api->authentication->authenticate();
+		}
+
 		if ( 'get' === $this->type && is_array( $this->params ) ) {
 			// Modify url with params.
 			$url_args = [];
